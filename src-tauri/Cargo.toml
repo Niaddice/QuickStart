@@ -1,0 +1,44 @@
+[package]
+name = "quickstart-dock"
+version = "0.1.0"
+description = "Lightweight edge-docking quick launcher for Windows and macOS"
+authors = ["QuickStart"]
+edition = "2021"
+
+[lib]
+name = "quickstart_dock_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "protocol-asset", "macos-private-api"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+open = "5"
+png = "0.17"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+lnk = "0.5"
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-graphics = "0.24"
+core-foundation = "0.10"
+objc2 = "0.5"
+objc2-foundation = { version = "0.2", features = ["NSString", "NSData", "NSGeometry"] }
+objc2-app-kit = { version = "0.2", features = ["NSEvent", "NSWorkspace", "NSImage", "NSBitmapImageRep", "NSApplication"] }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

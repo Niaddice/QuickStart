@@ -1,0 +1,495 @@
+:root {
+  --cols: 6;
+  --rows: 1;
+  --cell: 56px;
+  --gap: 8px;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --accent: #38bdf8;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: rgba(255, 255, 255, 0.94);
+  -webkit-font-smoothing: antialiased;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* Edge alignment inside the transparent host window */
+.stage[data-edge="left"] {
+  justify-content: flex-start;
+}
+.stage[data-edge="right"] {
+  justify-content: flex-end;
+}
+.stage[data-edge="top"] {
+  align-items: flex-start;
+}
+.stage[data-edge="bottom"] {
+  align-items: flex-end;
+}
+
+/* =========================================================================
+   Subtle edge indicator (shown only when hidden & not fullscreen)
+   ========================================================================= */
+.edge-indicator {
+  position: absolute;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  will-change: opacity;
+}
+
+.stage[data-edge="left"] .edge-indicator {
+  left: 2px;
+  width: 3px;
+  height: 44px;
+}
+.stage[data-edge="right"] .edge-indicator {
+  right: 2px;
+  width: 3px;
+  height: 44px;
+}
+.stage[data-edge="top"] .edge-indicator {
+  top: 2px;
+  height: 3px;
+  width: 48px;
+}
+.stage[data-edge="bottom"] .edge-indicator {
+  bottom: 2px;
+  height: 3px;
+  width: 48px;
+}
+
+.stage[data-visible="false"][data-indicator="true"][data-fullscreen="false"] .edge-indicator {
+  opacity: 1;
+}
+
+/* =========================================================================
+   Dock Panel (GPU-composited transform & opacity only -> 60/120fps)
+   ========================================================================= */
+.dock-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  contain: layout style paint;
+  will-change: transform, opacity;
+  transition:
+    transform 200ms var(--ease-spring),
+    opacity 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+/* Hidden off-screen slide transforms per edge */
+.stage[data-visible="false"][data-edge="left"] .dock-panel {
+  transform: translate3d(-108%, 0, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+.stage[data-visible="false"][data-edge="right"] .dock-panel {
+  transform: translate3d(108%, 0, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+.stage[data-visible="false"][data-edge="top"] .dock-panel {
+  transform: translate3d(0, -108%, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+.stage[data-visible="false"][data-edge="bottom"] .dock-panel {
+  transform: translate3d(0, 108%, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+.stage[data-visible="true"] .dock-panel {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* -------------------------------------------------------------------------
+   Style 1: Glass Capsule (毛玻璃胶囊 - Default)
+   ------------------------------------------------------------------------- */
+.stage[data-style="glass"] .dock-panel {
+  background: rgba(26, 28, 36, 0.72);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+}
+.stage[data-style="glass"][data-edge="left"] .dock-panel {
+  border-radius: 0 16px 16px 0;
+  border-left: none;
+}
+.stage[data-style="glass"][data-edge="right"] .dock-panel {
+  border-radius: 16px 0 0 16px;
+  border-right: none;
+}
+.stage[data-style="glass"][data-edge="top"] .dock-panel {
+  border-radius: 0 0 16px 16px;
+  border-top: none;
+}
+.stage[data-style="glass"][data-edge="bottom"] .dock-panel {
+  border-radius: 16px 16px 0 0;
+  border-bottom: none;
+}
+
+/* -------------------------------------------------------------------------
+   Style 2: Floating Pill (悬浮灵动岛)
+   ------------------------------------------------------------------------- */
+.stage[data-style="pill"] .dock-panel {
+  background: rgba(16, 16, 21, 0.92);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 20px;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.stage[data-style="pill"][data-edge="left"] .dock-panel {
+  margin-left: 10px;
+}
+.stage[data-style="pill"][data-edge="right"] .dock-panel {
+  margin-right: 10px;
+}
+.stage[data-style="pill"][data-edge="top"] .dock-panel {
+  margin-top: 10px;
+}
+.stage[data-style="pill"][data-edge="bottom"] .dock-panel {
+  margin-bottom: 10px;
+}
+
+/* Drag-over glow highlight */
+.dock-panel.drag-over {
+  border-color: var(--accent) !important;
+  box-shadow:
+    0 0 0 2px rgba(56, 189, 248, 0.32),
+    0 14px 36px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* =========================================================================
+   Compact Toolbar (Drag handle + Settings trigger)
+   ========================================================================= */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 20px;
+  gap: 8px;
+}
+
+.drag-grip {
+  flex: 1;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: grab;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 11px;
+}
+.drag-grip:active {
+  cursor: grabbing;
+}
+
+.grip-bar {
+  width: 24px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  transition: background-color 140ms ease;
+}
+.drag-grip:hover .grip-bar {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.icon-btn {
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+  padding: 0;
+}
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+/* =========================================================================
+   App Grid (Configurable rows x cols, default 1 x 6)
+   ========================================================================= */
+.apps-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  gap: var(--gap);
+  max-height: calc(var(--rows) * var(--cell) + (var(--rows) - 1) * var(--gap));
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  padding: 2px;
+}
+.apps-grid::-webkit-scrollbar {
+  display: none;
+}
+
+.app-tile {
+  position: relative;
+  width: var(--cell);
+  height: var(--cell);
+  border: none;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px;
+  cursor: pointer;
+  transform: translateZ(0);
+  transition: transform 150ms var(--ease-spring), background-color 140ms ease;
+  will-change: transform;
+}
+
+.stage[data-style="glass"] .app-tile:hover {
+  transform: scale(1.12) translateZ(0);
+  background: rgba(255, 255, 255, 0.14);
+}
+.stage[data-style="pill"] .app-tile:hover {
+  transform: scale(1.08) translateZ(0);
+  background: rgba(255, 255, 255, 0.12);
+}
+.app-tile:active {
+  transform: scale(0.92) translateZ(0) !important;
+}
+
+.app-icon-img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  border-radius: 7px;
+  pointer-events: none;
+}
+
+.app-icon-fallback {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  pointer-events: none;
+}
+.app-icon-fallback[data-kind="app"] {
+  background: linear-gradient(135deg, #38bdf8, #2563eb);
+}
+.app-icon-fallback[data-kind="folder"] {
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+}
+.app-icon-fallback[data-kind="shortcut"] {
+  background: linear-gradient(135deg, #a78bfa, #7c3aed);
+}
+.app-icon-fallback[data-kind="file"] {
+  background: linear-gradient(135deg, #34d399, #059669);
+}
+
+.app-name {
+  font-size: 10px;
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.empty-drop-slot {
+  grid-column: 1 / -1;
+  height: var(--cell);
+  border-radius: 12px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.58);
+  padding: 0 12px;
+  text-align: center;
+}
+
+/* =========================================================================
+   Settings Panel
+   ========================================================================= */
+.settings-view {
+  width: 356px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setting-label {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.segmented {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.seg-btn {
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.seg-btn.active {
+  background: var(--accent);
+  color: #0b1220;
+  font-weight: 600;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 2px 6px;
+}
+.stepper button {
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+.stepper button:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+.stepper span {
+  min-width: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.switch {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 160ms var(--ease-spring);
+}
+.switch:checked {
+  background: var(--accent);
+}
+.switch:checked::after {
+  transform: translateX(16px);
+}
+
+/* Context menu */
+.ctx-menu {
+  position: fixed;
+  z-index: 100;
+  min-width: 112px;
+  background: rgba(22, 24, 30, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+}
+.ctx-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #fda4af;
+  font-size: 12px;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ctx-item:hover {
+  background: rgba(244, 63, 94, 0.18);
+}
