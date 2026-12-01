@@ -1,9 +1,11 @@
 :root {
   --cols: 6;
   --rows: 1;
-  --cell: 56px;
+  --item-size: 40px;
   --gap: 8px;
-  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-bounce: cubic-bezier(0.22, 1.25, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --accent: #38bdf8;
 }
 
@@ -37,57 +39,117 @@ body,
   overflow: hidden;
 }
 
-/* Edge alignment inside the transparent host window */
+/* Edge alignment inside the transparent host window:
+   dock-panel stays anchored to the screen edge, and settings-popover attaches beside it:
+   - Left edge   -> [dock] [settings] (settings on RIGHT)
+   - Right edge  -> [settings] [dock] (settings on LEFT via row-reverse)
+   - Top edge    -> [dock] over [settings] (settings BELOW) */
 .stage[data-edge="left"] {
+  flex-direction: row;
   justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
 }
 .stage[data-edge="right"] {
-  justify-content: flex-end;
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
 }
 .stage[data-edge="top"] {
-  align-items: flex-start;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
 }
 .stage[data-edge="bottom"] {
-  align-items: flex-end;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
 }
 
 /* =========================================================================
-   Subtle edge indicator (shown only when hidden & not fullscreen)
+   Prominent Edge Indicator Tab (shown when hidden & not fullscreen)
+   High-contrast dark body + luminous sky-blue core -> clearly visible on both light & dark screens
    ========================================================================= */
 .edge-indicator {
   position: absolute;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.45);
-  box-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.78);
+  box-shadow:
+    0 0 12px rgba(56, 189, 248, 0.42),
+    0 2px 10px rgba(0, 0, 0, 0.45);
   pointer-events: none;
   opacity: 0;
-  transition: opacity 180ms ease;
-  will-change: opacity;
+  transform: scale(0.7) translateZ(0);
+  transition:
+    opacity 180ms ease,
+    transform 220ms var(--ease-spring);
+  will-change: opacity, transform;
+}
+
+.edge-indicator::after {
+  content: "";
+  border-radius: 999px;
+  background: #38bdf8;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
 }
 
 .stage[data-edge="left"] .edge-indicator {
-  left: 2px;
-  width: 3px;
-  height: 44px;
+  left: 0;
+  width: 8px;
+  height: 76px;
+  border-left: none;
+  border-radius: 0 8px 8px 0;
 }
+.stage[data-edge="left"] .edge-indicator::after {
+  width: 2.5px;
+  height: 36px;
+}
+
 .stage[data-edge="right"] .edge-indicator {
-  right: 2px;
-  width: 3px;
-  height: 44px;
+  right: 0;
+  width: 8px;
+  height: 76px;
+  border-right: none;
+  border-radius: 8px 0 0 8px;
 }
+.stage[data-edge="right"] .edge-indicator::after {
+  width: 2.5px;
+  height: 36px;
+}
+
 .stage[data-edge="top"] .edge-indicator {
-  top: 2px;
-  height: 3px;
-  width: 48px;
+  top: 0;
+  height: 8px;
+  width: 84px;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
 }
+.stage[data-edge="top"] .edge-indicator::after {
+  height: 2.5px;
+  width: 40px;
+}
+
 .stage[data-edge="bottom"] .edge-indicator {
-  bottom: 2px;
-  height: 3px;
-  width: 48px;
+  bottom: 0;
+  height: 8px;
+  width: 84px;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+}
+.stage[data-edge="bottom"] .edge-indicator::after {
+  height: 2.5px;
+  width: 40px;
 }
 
 .stage[data-visible="false"][data-indicator="true"][data-fullscreen="false"] .edge-indicator {
   opacity: 1;
+  transform: scale(1) translateZ(0);
 }
 
 /* =========================================================================
@@ -95,37 +157,55 @@ body,
    ========================================================================= */
 .dock-panel {
   position: relative;
+  left: var(--dock-shift-x, 0px);
+  top: var(--dock-shift-y, 0px);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 12px 10px;
-  contain: layout style paint;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  contain: layout style;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   will-change: transform, opacity;
   transition:
-    transform 200ms var(--ease-spring),
-    opacity 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease;
+    transform 230ms var(--ease-spring),
+    opacity 160ms ease-out,
+    background 220ms ease,
+    border-radius 220ms var(--ease-spring),
+    margin 220ms var(--ease-spring);
 }
 
-/* Hidden off-screen slide transforms per edge */
+.stage[data-visible="false"] .dock-panel {
+  transition:
+    transform 175ms var(--ease-exit),
+    opacity 140ms ease-in;
+}
+
+/* Horizontal capsule when docked on Top or Bottom */
+.stage[data-edge="top"] .dock-panel,
+.stage[data-edge="bottom"] .dock-panel {
+  flex-direction: row;
+}
+
+/* Hidden off-screen slide transforms per edge (extra 24px clears pill floating margin & shadow) */
 .stage[data-visible="false"][data-edge="left"] .dock-panel {
-  transform: translate3d(-108%, 0, 0);
+  transform: translate3d(calc(-100% - 24px), 0, 0);
   opacity: 0;
   pointer-events: none;
 }
 .stage[data-visible="false"][data-edge="right"] .dock-panel {
-  transform: translate3d(108%, 0, 0);
+  transform: translate3d(calc(100% + 24px), 0, 0);
   opacity: 0;
   pointer-events: none;
 }
 .stage[data-visible="false"][data-edge="top"] .dock-panel {
-  transform: translate3d(0, -108%, 0);
+  transform: translate3d(0, calc(-100% - 24px), 0);
   opacity: 0;
   pointer-events: none;
 }
 .stage[data-visible="false"][data-edge="bottom"] .dock-panel {
-  transform: translate3d(0, 108%, 0);
+  transform: translate3d(0, calc(100% + 24px), 0);
   opacity: 0;
   pointer-events: none;
 }
@@ -136,14 +216,18 @@ body,
 }
 
 /* -------------------------------------------------------------------------
-   Style 1: Glass Capsule (毛玻璃胶囊 - Default)
+   Style 1: Glass Capsule (1. 毛玻璃胶囊 - Translucent smoked glass, legible on both light & dark desktops)
    ------------------------------------------------------------------------- */
 .stage[data-style="glass"] .dock-panel {
-  background: rgba(26, 28, 36, 0.72);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 100%),
+    rgba(24, 29, 44, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  padding: 8px;
+  gap: 8px;
 }
 .stage[data-style="glass"][data-edge="left"] .dock-panel {
   border-radius: 0 16px 16px 0;
@@ -163,203 +247,568 @@ body,
 }
 
 /* -------------------------------------------------------------------------
-   Style 2: Floating Pill (悬浮灵动岛)
+   Style 2: Floating Pill (2. 悬浮灵动岛 - GPU-optimized for 60/120fps)
    ------------------------------------------------------------------------- */
 .stage[data-style="pill"] .dock-panel {
-  background: rgba(16, 16, 21, 0.92);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 20px;
-  box-shadow:
-    0 14px 36px rgba(0, 0, 0, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: rgba(20, 20, 24, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 16px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38);
+  padding: 6px;
+  gap: 6px;
 }
 .stage[data-style="pill"][data-edge="left"] .dock-panel {
-  margin-left: 10px;
+  margin-left: 8px;
 }
 .stage[data-style="pill"][data-edge="right"] .dock-panel {
-  margin-right: 10px;
+  margin-right: 8px;
 }
 .stage[data-style="pill"][data-edge="top"] .dock-panel {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .stage[data-style="pill"][data-edge="bottom"] .dock-panel {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 /* Drag-over glow highlight */
 .dock-panel.drag-over {
   border-color: var(--accent) !important;
   box-shadow:
-    0 0 0 2px rgba(56, 189, 248, 0.32),
-    0 14px 36px rgba(0, 0, 0, 0.45) !important;
+    0 0 0 2px rgba(56, 189, 248, 0.38),
+    0 12px 32px rgba(0, 0, 0, 0.45) !important;
 }
 
 /* =========================================================================
-   Compact Toolbar (Drag handle + Settings trigger)
+   Minimal Drag Grip & Divider & Add Slot
    ========================================================================= */
-.toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 20px;
-  gap: 8px;
-}
-
 .drag-grip {
-  flex: 1;
-  height: 18px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
   cursor: grab;
-  color: rgba(255, 255, 255, 0.42);
-  font-size: 11px;
+  padding: 3px 0;
+  width: 28px;
+  height: 10px;
+  flex-shrink: 0;
 }
 .drag-grip:active {
   cursor: grabbing;
 }
+.stage[data-edge="top"] .drag-grip,
+.stage[data-edge="bottom"] .drag-grip {
+  width: 10px;
+  height: 28px;
+  padding: 0 3px;
+}
 
 .grip-bar {
-  width: 24px;
+  width: 18px;
   height: 3px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.28);
   transition: background-color 140ms ease;
 }
-.drag-grip:hover .grip-bar {
-  background: rgba(255, 255, 255, 0.55);
+.stage[data-edge="top"] .grip-bar,
+.stage[data-edge="bottom"] .grip-bar {
+  width: 3px;
+  height: 18px;
+}
+.drag-grip:hover .grip-bar,
+.drag-grip.is-hovered .grip-bar {
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.panel-divider {
+  width: 20px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.2);
+  flex-shrink: 0;
+}
+.stage[data-edge="top"] .panel-divider,
+.stage[data-edge="bottom"] .panel-divider {
+  width: 1px;
+  height: 20px;
+}
+
+/* '+' Add button matching prototype */
+.add-slot-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    transform 150ms var(--ease-spring),
+    background-color 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease;
+}
+
+.stage[data-style="glass"] .add-slot-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px dashed rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.72);
+}
+.stage[data-style="glass"] .add-slot-btn:hover,
+.stage[data-style="glass"] .add-slot-btn.is-hovered {
+  transform: scale(1.16);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.65);
+}
+
+.stage[data-style="pill"] .add-slot-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 12px;
+  border: 1px dashed rgba(56, 189, 248, 0.5);
+  color: #7dd3fc;
+}
+.stage[data-style="pill"] .add-slot-btn:hover,
+.stage[data-style="pill"] .add-slot-btn.is-hovered {
+  transform: scale(1.12);
+  background: rgba(255, 255, 255, 0.12);
+}
+.add-slot-btn:active {
+  transform: scale(0.92) !important;
 }
 
 .icon-btn {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 255, 255, 0.52);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  flex-shrink: 0;
+  transition:
+    transform 180ms var(--ease-bounce),
+    background-color 140ms ease,
+    color 140ms ease;
   padding: 0;
 }
-.icon-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
+.icon-btn:hover,
+.icon-btn.is-hovered,
+.icon-btn.settings-trigger.active {
+  background: rgba(255, 255, 255, 0.16);
   color: #fff;
+}
+.icon-btn:hover,
+.icon-btn.is-hovered {
+  transform: scale(1.1);
+}
+.icon-btn.settings-trigger.active svg {
+  color: var(--accent);
+  transform: rotate(45deg);
+}
+.icon-btn.settings-trigger:hover svg,
+.icon-btn.settings-trigger.is-hovered svg {
+  transform: rotate(35deg);
+}
+.icon-btn svg {
+  transition: transform 240ms var(--ease-spring);
+}
+.icon-btn:active {
+  transform: scale(0.92);
 }
 
 /* =========================================================================
-   App Grid (Configurable rows x cols, default 1 x 6)
+   App Icon Stream (Vertical on Left/Right, Horizontal on Top/Bottom)
    ========================================================================= */
 .apps-grid {
   display: grid;
-  grid-template-columns: repeat(var(--cols), var(--cell));
-  gap: var(--gap);
-  max-height: calc(var(--rows) * var(--cell) + (var(--rows) - 1) * var(--gap));
-  overflow-y: auto;
-  overflow-x: hidden;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--cols), var(--item-size));
+  gap: 8px;
+  max-width: calc(var(--rows) * var(--item-size) + (var(--rows) - 1) * 8px);
+  overflow: auto;
   scrollbar-width: none;
-  padding: 2px;
 }
+.stage[data-style="pill"] .apps-grid {
+  gap: 6px;
+  max-width: calc(var(--rows) * var(--item-size) + (var(--rows) - 1) * 6px);
+}
+
+/* When only 1 row/column (default), let items wrap cleanly without empty slots */
+.stage[data-edge="left"] .apps-grid,
+.stage[data-edge="right"] .apps-grid {
+  grid-auto-flow: row;
+  grid-template-rows: none;
+  grid-template-columns: repeat(var(--rows), var(--item-size));
+  max-width: none;
+  max-height: calc(var(--cols) * var(--item-size) + (var(--cols) - 1) * 8px);
+}
+.stage[data-style="pill"][data-edge="left"] .apps-grid,
+.stage[data-style="pill"][data-edge="right"] .apps-grid {
+  max-height: calc(var(--cols) * var(--item-size) + (var(--cols) - 1) * 6px);
+}
+
+.stage[data-edge="top"] .apps-grid,
+.stage[data-edge="bottom"] .apps-grid {
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  grid-template-rows: repeat(var(--rows), var(--item-size));
+  max-height: none;
+  max-width: calc(var(--cols) * var(--item-size) + (var(--cols) - 1) * 8px);
+}
+.stage[data-style="pill"][data-edge="top"] .apps-grid,
+.stage[data-style="pill"][data-edge="bottom"] .apps-grid {
+  max-width: calc(var(--cols) * var(--item-size) + (var(--cols) - 1) * 6px);
+}
+
 .apps-grid::-webkit-scrollbar {
   display: none;
 }
 
 .app-tile {
   position: relative;
-  width: var(--cell);
-  height: var(--cell);
+  width: var(--item-size);
+  height: var(--item-size);
   border: none;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(255, 255, 255, 0.9);
+  background: transparent;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 4px;
   cursor: pointer;
   transform: translateZ(0);
-  transition: transform 150ms var(--ease-spring), background-color 140ms ease;
+  transition:
+    transform 180ms var(--ease-bounce),
+    background-color 140ms ease,
+    opacity 140ms ease,
+    box-shadow 140ms ease;
   will-change: transform;
 }
 
-.stage[data-style="glass"] .app-tile:hover {
-  transform: scale(1.12) translateZ(0);
-  background: rgba(255, 255, 255, 0.14);
+.app-tile.is-dragging-item {
+  opacity: 0.45;
+  transform: scale(0.9) translateZ(0) !important;
 }
-.stage[data-style="pill"] .app-tile:hover {
-  transform: scale(1.08) translateZ(0);
+.app-tile.is-drop-target {
+  box-shadow: 0 0 0 2px var(--accent);
+  background: rgba(56, 189, 248, 0.16);
+}
+
+/* Style 1: Glass icon hover (p-1 + 32px icon, scale 1.16, no box bg) */
+.stage[data-style="glass"] .app-tile {
+  padding: 4px;
+}
+.stage[data-style="glass"] .app-tile:hover,
+.stage[data-style="glass"] .app-tile.is-hovered {
+  transform: scale(1.16) translateZ(0);
+}
+
+/* Style 2: Pill icon hover (p-1.5 + 28px icon, scale 1.12 + bg-white/12) */
+.stage[data-style="pill"] .app-tile {
+  padding: 6px;
+}
+.stage[data-style="pill"] .app-tile:hover,
+.stage[data-style="pill"] .app-tile.is-hovered {
+  transform: scale(1.12) translateZ(0);
   background: rgba(255, 255, 255, 0.12);
 }
+
 .app-tile:active {
   transform: scale(0.92) translateZ(0) !important;
 }
 
 .app-icon-img {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   object-fit: contain;
-  border-radius: 7px;
+  border-radius: 8px;
   pointer-events: none;
+}
+.app-icon-img.is-thumb {
+  object-fit: cover;
+  border-radius: 8px;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.32),
+    0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+.stage[data-style="pill"] .app-icon-img {
+  width: 28px;
+  height: 28px;
 }
 
 .app-icon-fallback {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
   pointer-events: none;
 }
+.stage[data-style="pill"] .app-icon-fallback {
+  width: 28px;
+  height: 28px;
+}
+
 .app-icon-fallback[data-kind="app"] {
   background: linear-gradient(135deg, #38bdf8, #2563eb);
 }
 .app-icon-fallback[data-kind="folder"] {
-  background: linear-gradient(135deg, #fbbf24, #d97706);
-}
-.app-icon-fallback[data-kind="shortcut"] {
   background: linear-gradient(135deg, #a78bfa, #7c3aed);
 }
+.app-icon-fallback[data-kind="shortcut"] {
+  background: linear-gradient(135deg, #fbbf24, #f97316);
+}
 .app-icon-fallback[data-kind="file"] {
-  background: linear-gradient(135deg, #34d399, #059669);
-}
-
-.app-name {
-  font-size: 10px;
-  line-height: 1.1;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.empty-drop-slot {
-  grid-column: 1 / -1;
-  height: var(--cell);
-  border-radius: 12px;
-  border: 1.5px dashed rgba(255, 255, 255, 0.25);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.58);
-  padding: 0 12px;
-  text-align: center;
+  background: linear-gradient(135deg, #34d399, #0d9488);
 }
 
 /* =========================================================================
-   Settings Panel
+   Dedicated Settings Window Stage & Attached Popover Animations
    ========================================================================= */
+.settings-stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow: hidden;
+  background: transparent;
+}
+
+.stage[data-edge="right"] .dock-panel,
+.settings-stage[data-edge="right"] .settings-popover {
+  --enter-x: 16px;
+  --enter-y: 0px;
+  transform-origin: right center;
+}
+.stage[data-edge="left"] .dock-panel,
+.settings-stage[data-edge="left"] .settings-popover {
+  --enter-x: -16px;
+  --enter-y: 0px;
+  transform-origin: left center;
+}
+.stage[data-edge="top"] .dock-panel,
+.settings-stage[data-edge="top"] .settings-popover {
+  --enter-x: 0px;
+  --enter-y: -16px;
+  transform-origin: center top;
+}
+.stage[data-edge="bottom"] .dock-panel,
+.settings-stage[data-edge="bottom"] .settings-popover {
+  --enter-x: 0px;
+  --enter-y: 16px;
+  transform-origin: center bottom;
+}
+
+.settings-popover {
+  position: relative;
+  flex-shrink: 0;
+  width: 344px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(20, 22, 30, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.settings-popover.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(var(--enter-x, 16px), var(--enter-y, 0px), 0) scale(0.92);
+}
+
+@keyframes settingsPopoverIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--enter-x, 16px), var(--enter-y, 0px), 0) scale(0.9);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(calc(var(--enter-x, 16px) * -0.08), calc(var(--enter-y, 0px) * -0.08), 0) scale(1.012);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes settingsPopoverOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--enter-x, 16px), var(--enter-y, 0px), 0) scale(0.92);
+  }
+}
+
+@keyframes dockReturnIn {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--enter-x, 16px) * 0.6), calc(var(--enter-y, 0px) * 0.6), 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.settings-popover.anim-popover-in {
+  animation: settingsPopoverIn 260ms var(--ease-spring) backwards;
+}
+
+.settings-popover.anim-popover-out {
+  animation: settingsPopoverOut 160ms var(--ease-exit) forwards;
+  pointer-events: none;
+}
+
+/* =========================================================================
+   Custom Drag Mode + Cursor-Pivot 90deg Orientation Rotation + Liquid Tension
+   ========================================================================= */
+.stage[data-dragging="true"] {
+  justify-content: center !important;
+  align-items: center !important;
+}
+.stage[data-dragging="true"] .edge-indicator {
+  opacity: 0 !important;
+}
+.stage[data-dragging="true"] .dock-panel {
+  margin: 0 !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  transform-origin: var(--pivot-x, 50%) var(--pivot-y, 50%) !important;
+  /* Use independent CSS `rotate` for the discrete +/-90deg spring so continuous 120Hz
+     tension `transform` updates never restart or fight the 260ms rotation spring! */
+  rotate: var(--drag-rot, 0deg);
+  transform: translate3d(0, 0, 0);
+  transition:
+    rotate 260ms cubic-bezier(0.22, 1.15, 0.36, 1),
+    transform 45ms linear,
+    box-shadow 90ms ease,
+    border-color 90ms ease !important;
+}
+
+/* Counter-rotate icons & controls during 90deg drag pivot so every icon stays upright */
+.stage[data-dragging="true"] .app-tile,
+.stage[data-dragging="true"] .add-slot-btn,
+.stage[data-dragging="true"] .icon-btn {
+  rotate: var(--drag-rot-inv, 0deg);
+  transform: translateZ(0) !important;
+  transition: rotate 260ms cubic-bezier(0.22, 1.15, 0.36, 1) !important;
+}
+
+.stage[data-dragging="true"] .dock-panel.is-tension-pulling {
+  border-color: rgba(125, 211, 252, calc(0.32 + var(--tension, 0) * 0.58)) !important;
+}
+
+.stage[data-dragging="true"][data-tension-edge="right"] .dock-panel.is-tension-pulling {
+  transform:
+    translate3d(calc(var(--tension, 0) * 9px), 0, 0)
+    scaleX(calc(1 + var(--tension, 0) * 0.11))
+    scaleY(calc(1 - var(--tension, 0) * 0.045));
+  box-shadow:
+    calc(var(--tension, 0) * 6px) 0 calc(16px + var(--tension, 0) * 18px) rgba(56, 189, 248, calc(var(--tension, 0) * 0.52)),
+    inset -2px 0 10px rgba(186, 230, 253, calc(var(--tension, 0) * 0.42)),
+    0 10px 26px rgba(0, 0, 0, 0.34);
+}
+
+.stage[data-dragging="true"][data-tension-edge="left"] .dock-panel.is-tension-pulling {
+  transform:
+    translate3d(calc(var(--tension, 0) * -9px), 0, 0)
+    scaleX(calc(1 + var(--tension, 0) * 0.11))
+    scaleY(calc(1 - var(--tension, 0) * 0.045));
+  box-shadow:
+    calc(var(--tension, 0) * -6px) 0 calc(16px + var(--tension, 0) * 18px) rgba(56, 189, 248, calc(var(--tension, 0) * 0.52)),
+    inset 2px 0 10px rgba(186, 230, 253, calc(var(--tension, 0) * 0.42)),
+    0 10px 26px rgba(0, 0, 0, 0.34);
+}
+
+.stage[data-dragging="true"][data-tension-edge="top"] .dock-panel.is-tension-pulling {
+  transform:
+    translate3d(0, calc(var(--tension, 0) * -9px), 0)
+    scaleY(calc(1 + var(--tension, 0) * 0.11))
+    scaleX(calc(1 - var(--tension, 0) * 0.045));
+  box-shadow:
+    0 calc(var(--tension, 0) * -6px) calc(16px + var(--tension, 0) * 18px) rgba(56, 189, 248, calc(var(--tension, 0) * 0.52)),
+    inset 0 2px 10px rgba(186, 230, 253, calc(var(--tension, 0) * 0.42)),
+    0 10px 26px rgba(0, 0, 0, 0.34);
+}
+
+/* Volume-preserving liquid droplet coalescence wobble on snap */
+@keyframes dropletSnapHorizontal {
+  0% {
+    transform: translate3d(calc(var(--snap-dir, 1) * 5px), 0, 0) scaleX(1.16) scaleY(0.88);
+    box-shadow: 0 0 24px rgba(56, 189, 248, 0.55), 0 10px 26px rgba(0, 0, 0, 0.34);
+  }
+  34% {
+    transform: translate3d(0, 0, 0) scaleX(0.91) scaleY(1.065);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.3), 0 10px 26px rgba(0, 0, 0, 0.32);
+  }
+  62% {
+    transform: translate3d(0, 0, 0) scaleX(1.045) scaleY(0.972);
+  }
+  82% {
+    transform: translate3d(0, 0, 0) scaleX(0.988) scaleY(1.008);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+@keyframes dropletSnapVertical {
+  0% {
+    transform: translate3d(0, -5px, 0) scaleY(1.16) scaleX(0.88);
+    box-shadow: 0 0 24px rgba(56, 189, 248, 0.55), 0 10px 26px rgba(0, 0, 0, 0.34);
+  }
+  34% {
+    transform: translate3d(0, 0, 0) scaleY(0.91) scaleX(1.065);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.3), 0 10px 26px rgba(0, 0, 0, 0.32);
+  }
+  62% {
+    transform: translate3d(0, 0, 0) scaleY(1.045) scaleX(0.972);
+  }
+  82% {
+    transform: translate3d(0, 0, 0) scaleY(0.988) scaleX(1.008);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+.stage[data-edge="right"] .dock-panel.anim-droplet-snap {
+  --snap-dir: 1;
+  transform-origin: right center;
+  animation: dropletSnapHorizontal 440ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.stage[data-edge="left"] .dock-panel.anim-droplet-snap {
+  --snap-dir: -1;
+  transform-origin: left center;
+  animation: dropletSnapHorizontal 440ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.stage[data-edge="top"] .dock-panel.anim-droplet-snap {
+  transform-origin: center top;
+  animation: dropletSnapVertical 440ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.dock-panel.anim-dock-in {
+  animation: dockReturnIn 180ms var(--ease-spring) backwards;
+}
+
 .settings-view {
-  width: 356px;
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -466,6 +915,213 @@ body,
 }
 .switch:checked::after {
   transform: translateX(16px);
+}
+
+/* =========================================================================
+   Floating Hover Name Tooltip (smooth glide between icons + spring fade-in)
+   ========================================================================= */
+.hover-tooltip {
+  position: absolute;
+  z-index: 60;
+  max-width: 118px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity, top, left;
+  transition:
+    opacity 130ms ease,
+    transform 160ms var(--ease-spring),
+    top 120ms var(--ease-spring),
+    left 120ms var(--ease-spring);
+}
+.hover-tooltip.no-pos-transition {
+  transition:
+    opacity 130ms ease,
+    transform 160ms var(--ease-spring) !important;
+}
+
+.stage[data-edge="right"] .hover-tooltip {
+  transform: translate3d(6px, -50%, 0) scale(0.96);
+}
+.stage[data-edge="right"] .hover-tooltip.visible {
+  opacity: 1;
+  transform: translate3d(0, -50%, 0) scale(1);
+}
+
+.stage[data-edge="left"] .hover-tooltip {
+  transform: translate3d(-6px, -50%, 0) scale(0.96);
+}
+.stage[data-edge="left"] .hover-tooltip.visible {
+  opacity: 1;
+  transform: translate3d(0, -50%, 0) scale(1);
+}
+
+.stage[data-edge="top"] .hover-tooltip {
+  transform: translate3d(-50%, -6px, 0) scale(0.96);
+}
+.stage[data-edge="top"] .hover-tooltip.visible {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+
+.stage[data-edge="bottom"] .hover-tooltip {
+  transform: translate3d(-50%, 6px, 0) scale(0.96);
+}
+.stage[data-edge="bottom"] .hover-tooltip.visible {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+
+/* =========================================================================
+   Dedicated Styled Context Menu Window (matches Glass & Pill dock styles)
+   ========================================================================= */
+.menu-stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  overflow: hidden;
+  background: transparent;
+}
+
+.ctx-popover {
+  width: 128px;
+  padding: 5px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.menu-stage[data-style="glass"] .ctx-popover {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 100%),
+    rgba(24, 29, 44, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.menu-stage[data-style="pill"] .ctx-popover {
+  background: rgba(20, 20, 24, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.menu-stage[data-edge="right"] .ctx-popover {
+  transform-origin: right center;
+  --menu-enter-x: 10px;
+  --menu-enter-y: 0px;
+}
+.menu-stage[data-edge="left"] .ctx-popover {
+  transform-origin: left center;
+  --menu-enter-x: -10px;
+  --menu-enter-y: 0px;
+}
+.menu-stage[data-edge="top"] .ctx-popover {
+  transform-origin: center top;
+  --menu-enter-x: 0px;
+  --menu-enter-y: -10px;
+}
+
+.ctx-popover.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(var(--menu-enter-x, 10px), var(--menu-enter-y, 0px), 0) scale(0.92);
+}
+
+@keyframes menuPopoverIn {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--menu-enter-x, 10px), var(--menu-enter-y, 0px), 0) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes menuPopoverOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--menu-enter-x, 10px), var(--menu-enter-y, 0px), 0) scale(0.94);
+  }
+}
+
+.ctx-popover.anim-menu-in {
+  animation: menuPopoverIn 160ms var(--ease-spring) backwards;
+}
+
+.ctx-popover.anim-menu-out {
+  animation: menuPopoverOut 110ms var(--ease-exit) forwards;
+  pointer-events: none;
+}
+
+.ctx-action-btn {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    transform 120ms var(--ease-spring);
+}
+.ctx-action-btn svg {
+  opacity: 0.78;
+  flex-shrink: 0;
+}
+.ctx-action-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.ctx-action-btn:active {
+  transform: scale(0.97);
+}
+.ctx-action-btn.danger {
+  color: #fda4af;
+}
+.ctx-action-btn.danger:hover {
+  background: rgba(244, 63, 94, 0.22);
+  color: #fecdd3;
+}
+
+.ctx-divider {
+  height: 1px;
+  margin: 3px 6px;
+  background: rgba(255, 255, 255, 0.12);
 }
 
 /* Context menu */

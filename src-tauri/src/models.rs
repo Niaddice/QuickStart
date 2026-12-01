@@ -88,10 +88,13 @@ impl Default for AppSettings {
 
 impl AppSettings {
     pub fn clamp(&mut self) {
+        if self.edge == DockEdge::Bottom {
+            self.edge = DockEdge::Right;
+        }
         self.rows = self.rows.clamp(1, 6);
         self.cols = self.cols.clamp(1, 12);
         self.hover_delay_ms = self.hover_delay_ms.clamp(0, 600);
-        self.edge_offset_ratio = self.edge_offset_ratio.clamp(0.05, 0.95);
+        self.edge_offset_ratio = self.edge_offset_ratio.clamp(0.02, 0.98);
     }
 }
 
@@ -105,6 +108,8 @@ pub struct ShortcutItem {
     pub args: Option<String>,
     #[serde(default)]
     pub icon_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon_data: Option<String>,
     /// "app" | "folder" | "file" | "shortcut"
     pub kind: String,
 }

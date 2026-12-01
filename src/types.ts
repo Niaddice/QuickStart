@@ -19,6 +19,7 @@ export interface ShortcutItem {
   path: string;
   args?: string | null;
   iconPath?: string | null;
+  iconData?: string | null;
   kind: "app" | "folder" | "file" | "shortcut" | string;
 }
 
